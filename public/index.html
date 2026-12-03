@@ -1,0 +1,1144 @@
+
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#090b14">
+<title>Oyun</title>
+
+<script src="/socket.io/socket.io.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+<style>
+* {
+  box-sizing:border-box;
+  margin:0;
+  padding:0;
+}
+
+:root {
+  --bg:#090b14;
+  --panel:#121729;
+  --border:#28304a;
+  --blue:#56dfff;
+  --purple:#9365ff;
+  --text:#f5f7ff;
+  --muted:#8993ad;
+  --green:#48e7ad;
+}
+
+body {
+  min-height:100vh;
+  background:
+    radial-gradient(ellipse at 50% 0%,#24234b 0%,transparent 55%),
+    var(--bg);
+  color:var(--text);
+  font-family:Inter,Arial,sans-serif;
+  overflow-x:hidden;
+}
+
+button,input {
+  font:inherit;
+}
+
+button {
+  cursor:pointer;
+  border:0;
+  -webkit-tap-highlight-color:transparent;
+}
+
+#app {
+  width:min(1050px,94%);
+  margin:auto;
+  padding:30px 0;
+}
+
+.screen {
+  display:none;
+  animation:show .25s ease;
+}
+
+.screen.active {
+  display:block;
+}
+
+@keyframes show {
+  from {opacity:0;transform:translateY(10px)}
+  to {opacity:1;transform:translateY(0)}
+}
+
+.home {
+  min-height:85vh;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  align-items:center;
+}
+
+h1 {
+  font-size:clamp(35px,6vw,65px);
+  letter-spacing:-2px;
+  margin-bottom:35px;
+  font-weight:900;
+  text-align:center;
+}
+
+.gradient {
+  background:linear-gradient(90deg,var(--blue),var(--purple));
+  color:transparent;
+  background-clip:text;
+}
+
+.card {
+  width:100%;
+  max-width:430px;
+  padding:28px;
+  border:1px solid var(--border);
+  border-radius:20px;
+  background:#111729ed;
+  box-shadow:0 25px 90px #0006;
+}
+
+input {
+  display:block;
+  width:100%;
+  height:53px;
+  background:#090d1b;
+  color:white;
+  border:1px solid var(--border);
+  outline:none;
+  border-radius:11px;
+  padding:0 15px;
+  margin-bottom:14px;
+}
+
+input:focus {
+  border-color:var(--blue);
+}
+
+.btn {
+  min-height:52px;
+  width:100%;
+  border-radius:11px;
+  font-weight:800;
+  transition:.2s;
+  padding:12px;
+}
+
+.btn:hover {
+  filter:brightness(1.15);
+  transform:translateY(-2px);
+}
+
+.primary {
+  background:linear-gradient(110deg,var(--blue),#8b9fff);
+  color:#080e1b;
+}
+
+.secondary {
+  background:#202941;
+  color:white;
+  border:1px solid #35405e;
+}
+
+.danger {
+  background:#a82f4b;
+  color:white;
+}
+
+.buttons {
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:12px;
+}
+
+.message {
+  font-size:12px;
+  text-align:center;
+  color:var(--muted);
+  margin-top:17px;
+  min-height:17px;
+}
+
+.panel {
+  background:var(--panel);
+  border:1px solid var(--border);
+  border-radius:17px;
+  padding:24px;
+}
+
+.back {
+  margin-bottom:20px;
+  width:auto;
+  padding:10px 18px;
+}
+
+.lobby {
+  max-width:850px;
+  margin:45px auto;
+}
+
+.lobby-grid {
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:17px;
+}
+
+#qr {
+  width:190px;
+  height:190px;
+  margin:22px auto;
+  padding:10px;
+  background:white;
+  border-radius:12px;
+  display:grid;
+  place-items:center;
+}
+
+#qr img,#qr canvas {
+  max-width:100%;
+  max-height:100%;
+}
+
+.code {
+  text-align:center;
+  font-size:27px;
+  font-weight:900;
+  letter-spacing:6px;
+  color:var(--blue);
+  margin:15px 0;
+}
+
+.player-list {
+  display:flex;
+  flex-direction:column;
+  gap:9px;
+  margin:18px 0;
+}
+
+.player {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  background:#ffffff08;
+  border:1px solid #ffffff0d;
+  border-radius:10px;
+  padding:13px;
+  font-size:13px;
+}
+
+.player strong {
+  color:var(--blue);
+}
+
+.player .host {
+  color:var(--green);
+  font-size:10px;
+}
+
+.game-header {
+  display:flex;
+  justify-content:space-between;
+  gap:10px;
+  margin:25px 0;
+  flex-wrap:wrap;
+}
+
+.stat {
+  flex:1;
+  min-width:90px;
+  padding:13px;
+  border:1px solid var(--border);
+  background:var(--panel);
+  border-radius:12px;
+  text-align:center;
+}
+
+.stat small {
+  display:block;
+  font-size:10px;
+  color:var(--muted);
+  margin-bottom:8px;
+}
+
+.stat strong {
+  font-size:23px;
+}
+
+#canvas {
+  width:100%;
+  height:min(60vh,570px);
+  min-height:300px;
+  display:block;
+  border:1px solid #3e7396;
+  border-radius:16px;
+  background:#080e1b;
+  touch-action:none;
+  cursor:crosshair;
+}
+
+.score-area {
+  margin-top:20px;
+}
+
+.score-area h3 {
+  margin-bottom:15px;
+  font-size:16px;
+}
+
+#notice {
+  text-align:center;
+  color:var(--muted);
+  margin:15px 0;
+  min-height:18px;
+  font-size:12px;
+}
+
+#result {
+  position:fixed;
+  inset:0;
+  background:#000c;
+  z-index:10;
+  display:none;
+  align-items:center;
+  justify-content:center;
+  padding:20px;
+}
+
+#result.show {
+  display:flex;
+}
+
+.result-card {
+  width:100%;
+  max-width:420px;
+  padding:30px;
+  border:1px solid var(--border);
+  border-radius:20px;
+  background:#141b2e;
+}
+
+.result-card h2 {
+  margin-bottom:20px;
+  font-size:28px;
+}
+
+.result-card .player {
+  margin-bottom:9px;
+}
+
+.hidden {
+  display:none!important;
+}
+
+@media(max-width:650px) {
+  #app {padding:18px 0}
+  .home {min-height:80vh}
+  .card {padding:21px}
+  .lobby {margin:20px auto}
+  .lobby-grid {grid-template-columns:1fr}
+  .game-header {gap:6px}
+  .stat {padding:10px 5px;min-width:65px}
+  .stat strong {font-size:19px}
+  #canvas {height:55vh;min-height:300px}
+}
+
+@media(hover:none) {
+  #canvas {cursor:default}
+}
+</style>
+</head>
+
+<body>
+
+<div id="app">
+
+<!-- ANA EKRAN -->
+
+<section id="home" class="screen active">
+ <div class="home">
+
+  <h1><span class="gradient">OYUN</span></h1>
+
+  <div class="card">
+
+   <input id="name" maxlength="18"
+    placeholder="Oyuncu adı">
+
+   <div class="buttons">
+    <button class="btn primary" id="create">
+     Oyun Kur
+    </button>
+
+    <button class="btn secondary" id="showJoin">
+     Oyuna Katıl
+    </button>
+   </div>
+
+   <div class="message" id="homeMessage"></div>
+
+  </div>
+
+ </div>
+</section>
+
+<!-- KATILMA -->
+
+<section id="join" class="screen">
+ <div class="home">
+
+  <div class="card">
+
+   <input id="joinCode" maxlength="6"
+    placeholder="Oda kodu"
+    autocomplete="off">
+
+   <button class="btn primary" id="joinButton">
+    Katıl
+   </button>
+
+   <button class="btn secondary back"
+    style="margin-top:12px"
+    id="backHome">
+    Geri
+   </button>
+
+   <div class="message" id="joinMessage"></div>
+
+  </div>
+
+ </div>
+</section>
+
+<!-- LOBİ -->
+
+<section id="lobby" class="screen">
+
+ <div class="lobby">
+
+  <div class="lobby-grid">
+
+   <div class="panel">
+
+    <div id="qr"></div>
+
+    <div class="code" id="roomCode">------</div>
+
+    <button class="btn secondary" id="copyCode">
+     Kodu Kopyala
+    </button>
+
+    <button class="btn secondary"
+     style="margin-top:10px"
+     id="copyLink">
+     Bağlantıyı Kopyala
+    </button>
+
+   </div>
+
+   <div class="panel">
+
+    <h2>Oyuncular</h2>
+
+    <div id="players" class="player-list"></div>
+
+    <button class="btn primary hidden"
+     id="start">
+     Oyunu Başlat
+    </button>
+
+    <div class="message" id="waiting">
+     Oyuncu bekleniyor
+    </div>
+
+   </div>
+
+  </div>
+
+  <button class="btn danger"
+   style="margin-top:15px"
+   id="leaveLobby">
+   Ayrıl
+  </button>
+
+ </div>
+
+</section>
+
+<!-- OYUN -->
+
+<section id="game" class="screen">
+
+ <div class="game-header">
+
+  <div class="stat">
+   <small>PUAN</small>
+   <strong id="score">0</strong>
+  </div>
+
+  <div class="stat">
+   <small>SÜRE</small>
+   <strong id="time">45</strong>
+  </div>
+
+  <div class="stat">
+   <small>OYUNCU</small>
+   <strong id="count">1</strong>
+  </div>
+
+ </div>
+
+ <canvas id="canvas"></canvas>
+
+ <div id="notice"></div>
+
+ <div class="panel score-area">
+
+  <h3>Sıralama</h3>
+
+  <div id="gamePlayers" class="player-list"></div>
+
+ </div>
+
+ <button class="btn danger"
+  style="margin-top:15px"
+  id="leaveGame">
+  Oyundan Ayrıl
+ </button>
+
+</section>
+
+</div>
+
+<!-- SONUÇ -->
+
+<div id="result">
+
+ <div class="result-card">
+
+  <h2>Oyun Bitti</h2>
+
+  <div id="results"></div>
+
+  <button class="btn primary"
+   style="margin-top:20px"
+   id="resultBack">
+   Lobiye Dön
+  </button>
+
+ </div>
+
+</div>
+
+<script>
+
+// ====================================
+// BAĞLANTI
+// ====================================
+
+const socket = io({
+  reconnection: true,
+  reconnectionAttempts: 10,
+  timeout: 10000
+});
+
+const $ = id => document.getElementById(id);
+
+let myId = null;
+let roomCode = null;
+let isHost = false;
+let players = [];
+let target = {x:.5,y:.5};
+let remaining = 45;
+let running = false;
+let frame = null;
+let gamepadPressed = false;
+
+const canvas = $("canvas");
+const ctx = canvas.getContext("2d");
+
+// ====================================
+// EKRANLAR
+// ====================================
+
+function screen(id) {
+  document.querySelectorAll(".screen")
+    .forEach(el => el.classList.remove("active"));
+
+  $(id).classList.add("active");
+}
+
+function message(id,text) {
+  $(id).textContent = text;
+}
+
+function getName() {
+  return $("name").value.trim().slice(0,18) || "Oyuncu";
+}
+
+// ====================================
+// BAĞLANTI DURUMU
+// ====================================
+
+socket.on("connect", () => {
+  myId = socket.id;
+
+  message("homeMessage","Bağlandı");
+});
+
+socket.on("disconnect", () => {
+  if(running) {
+    running = false;
+    message("notice","Bağlantı kesildi.");
+  }
+});
+
+socket.on("connect_error", () => {
+  message("homeMessage","Sunucuya bağlanılamadı.");
+});
+
+socket.on("notice", text => {
+  message("joinMessage",text);
+  message("homeMessage",text);
+});
+
+// ====================================
+// ODA OLUŞTURMA
+// ====================================
+
+$("create").onclick = () => {
+
+  if(!socket.connected) {
+    message("homeMessage","Sunucu bağlantısı bekleniyor.");
+    return;
+  }
+
+  socket.emit("create-room",{
+    name:getName()
+  });
+
+};
+
+// ====================================
+// ODAYA KATILMA
+// ====================================
+
+$("showJoin").onclick = () => {
+  screen("join");
+};
+
+$("backHome").onclick = () => {
+  screen("home");
+};
+
+$("joinButton").onclick = join;
+
+$("joinCode").addEventListener("keydown",e => {
+  if(e.key === "Enter") join();
+});
+
+function join() {
+
+  const code = $("joinCode").value
+    .trim()
+    .toUpperCase();
+
+  if(code.length !== 6) {
+    message("joinMessage","6 karakterli oda kodunu gir.");
+    return;
+  }
+
+  if(!socket.connected) {
+    message("joinMessage","Bağlantı bekleniyor.");
+    return;
+  }
+
+  message("joinMessage","Bağlanılıyor...");
+
+  socket.emit("join-room",{
+    code,
+    name:getName()
+  });
+
+}
+
+// ====================================
+// ODA BİLGİLERİ
+// ====================================
+
+socket.on("room-joined",data => {
+
+  roomCode = data.code;
+  isHost = data.host;
+
+  $("roomCode").textContent = roomCode;
+
+  $("qr").innerHTML = "";
+
+  const url = new URL(location.href);
+  url.search = "";
+  url.searchParams.set("room",roomCode);
+
+  new QRCode($("qr"),{
+    text:url.toString(),
+    width:170,
+    height:170,
+    correctLevel:QRCode.CorrectLevel.H
+  });
+
+  $("start").classList.toggle("hidden",!isHost);
+
+  $("waiting").classList.toggle("hidden",isHost);
+
+  $("result").classList.remove("show");
+
+  screen("lobby");
+
+});
+
+// ====================================
+// OYUNCU LİSTESİ
+// ====================================
+
+function renderPlayers(list,targetId) {
+
+  const container = $(targetId);
+
+  container.innerHTML = "";
+
+  [...list]
+    .sort((a,b)=>b.score-a.score)
+    .forEach((player,index) => {
+
+      const row = document.createElement("div");
+      row.className = "player";
+
+      const name = document.createElement("span");
+
+      name.textContent =
+        (index+1)+". "+player.name;
+
+      const right = document.createElement("strong");
+
+      if(targetId === "players") {
+        right.textContent = player.host ? "KURUCU" : "BAĞLI";
+        right.className = player.host ? "host" : "";
+      } else {
+        right.textContent = player.score+" P";
+      }
+
+      row.append(name,right);
+
+      container.append(row);
+
+    });
+
+}
+
+socket.on("room-update",data => {
+
+  players = data.players || [];
+
+  renderPlayers(players,"players");
+
+  $("start").classList.toggle(
+    "hidden",
+    data.hostId !== socket.id
+  );
+
+  $("waiting").classList.toggle(
+    "hidden",
+    data.hostId === socket.id
+  );
+
+});
+
+// ====================================
+// QR VE KOPYALAMA
+// ====================================
+
+$("copyCode").onclick = async () => {
+
+  try {
+    await navigator.clipboard.writeText(roomCode);
+    $("copyCode").textContent = "Kopyalandı";
+  } catch {
+    $("copyCode").textContent = roomCode;
+  }
+
+};
+
+$("copyLink").onclick = async () => {
+
+  const url = new URL(location.href);
+  url.search = "";
+  url.searchParams.set("room",roomCode);
+
+  try {
+    await navigator.clipboard.writeText(url.toString());
+    $("copyLink").textContent = "Kopyalandı";
+  } catch {
+    $("copyLink").textContent = "Kopyalanamadı";
+  }
+
+};
+
+// ====================================
+// OYUN BAŞLANGICI
+// ====================================
+
+$("start").onclick = () => {
+
+  if(isHost && socket.connected) {
+    socket.emit("start-game");
+  }
+
+};
+
+socket.on("game-start",data => {
+
+  target = data.target;
+  players = data.players;
+  remaining = data.remaining;
+
+  $("result").classList.remove("show");
+
+  $("time").textContent = remaining;
+
+  running = true;
+
+  screen("game");
+
+  resizeCanvas();
+
+  updateGameUI();
+
+  startRender();
+
+});
+
+socket.on("game-state",data => {
+
+  target = data.target;
+  players = data.players;
+
+  remaining = data.remaining;
+
+  updateGameUI();
+
+});
+
+socket.on("game-tick",data => {
+
+  remaining = data.remaining;
+  players = data.players;
+
+  updateGameUI();
+
+});
+
+function updateGameUI() {
+
+  const me = players.find(p=>p.id===socket.id);
+
+  $("score").textContent = me ? me.score : 0;
+
+  $("time").textContent = remaining;
+
+  $("count").textContent = players.length;
+
+  renderPlayers(players,"gamePlayers");
+
+}
+
+// ====================================
+// CANVAS BOYUTU
+// ====================================
+
+function resizeCanvas() {
+
+  const rect = canvas.getBoundingClientRect();
+
+  const dpr = Math.min(window.devicePixelRatio || 1,2);
+
+  canvas.width = Math.round(rect.width*dpr);
+  canvas.height = Math.round(rect.height*dpr);
+
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+
+}
+
+window.addEventListener("resize",resizeCanvas);
+
+// ====================================
+// HEDEF ÇİZİMİ
+// ====================================
+
+function startRender() {
+
+  if(frame) cancelAnimationFrame(frame);
+
+  function draw() {
+
+    if(!running) return;
+
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+
+    ctx.clearRect(0,0,w,h);
+
+    ctx.fillStyle = "#080e1b";
+    ctx.fillRect(0,0,w,h);
+
+    // Arka plan çizgileri
+
+    ctx.strokeStyle = "#ffffff09";
+    ctx.lineWidth = 1;
+
+    for(let x=0;x<w;x+=40) {
+      ctx.beginPath();
+      ctx.moveTo(x,0);
+      ctx.lineTo(x,h);
+      ctx.stroke();
+    }
+
+    for(let y=0;y<h;y+=40) {
+      ctx.beginPath();
+      ctx.moveTo(0,y);
+      ctx.lineTo(w,y);
+      ctx.stroke();
+    }
+
+    // Hedef
+
+    const x = target.x*w;
+    const y = target.y*h;
+
+    const pulse = 1+Math.sin(Date.now()/140)*.08;
+
+    ctx.save();
+
+    ctx.shadowColor = "#56dfff";
+    ctx.shadowBlur = 28;
+
+    ctx.strokeStyle = "#56dfff";
+    ctx.lineWidth = 3;
+
+    ctx.beginPath();
+    ctx.arc(x,y,25*pulse,0,Math.PI*2);
+    ctx.stroke();
+
+    ctx.fillStyle = "#56dfff30";
+
+    ctx.beginPath();
+    ctx.arc(x,y,17*pulse,0,Math.PI*2);
+    ctx.fill();
+
+    ctx.fillStyle = "#ffffff";
+
+    ctx.beginPath();
+    ctx.arc(x,y,5,0,Math.PI*2);
+    ctx.fill();
+
+    ctx.restore();
+
+    // Dekoratif köşeler
+
+    ctx.strokeStyle = "#9365ff";
+    ctx.lineWidth = 2;
+
+    ctx.strokeRect(12,12,18,18);
+    ctx.strokeRect(w-30,12,18,18);
+    ctx.strokeRect(12,h-30,18,18);
+    ctx.strokeRect(w-30,h-30,18,18);
+
+    checkGamepad();
+
+    frame = requestAnimationFrame(draw);
+
+  }
+
+  draw();
+
+}
+
+// ====================================
+// FARE VE DOKUNMATİK
+// ====================================
+
+canvas.addEventListener("pointerdown",e => {
+
+  if(!running) return;
+
+  const rect = canvas.getBoundingClientRect();
+
+  const x = (e.clientX-rect.left)/rect.width;
+  const y = (e.clientY-rect.top)/rect.height;
+
+  socket.emit("hit",{x,y});
+
+});
+
+// ====================================
+// OYUN KUMANDASI
+// ====================================
+
+function checkGamepad() {
+
+  const pads = navigator.getGamepads ?
+    navigator.getGamepads() : [];
+
+  let pressed = false;
+
+  for(const pad of pads) {
+
+    if(!pad) continue;
+
+    pressed = !!pad.buttons[0]?.pressed;
+
+    if(pressed && !gamepadPressed) {
+
+      socket.emit("hit",{
+        x:target.x,
+        y:target.y
+      });
+
+    }
+
+  }
+
+  gamepadPressed = pressed;
+
+}
+
+// ====================================
+// OYUN SONU
+// ====================================
+
+socket.on("game-end",data => {
+
+  running = false;
+
+  if(frame) {
+    cancelAnimationFrame(frame);
+    frame = null;
+  }
+
+  const results = data.results || [];
+
+  const container = $("results");
+
+  container.innerHTML = "";
+
+  results.forEach((player,index) => {
+
+    const row = document.createElement("div");
+
+    row.className = "player";
+
+    const name = document.createElement("span");
+
+    name.textContent =
+      (index+1)+". "+player.name;
+
+    const score = document.createElement("strong");
+
+    score.textContent = player.score+" PUAN";
+
+    row.append(name,score);
+
+    container.append(row);
+
+  });
+
+  $("result").classList.add("show");
+
+});
+
+// ====================================
+// ODA KAPANMASI
+// ====================================
+
+socket.on("room-closed",() => {
+
+  running = false;
+
+  if(frame) cancelAnimationFrame(frame);
+
+  $("result").classList.remove("show");
+
+  alert("Oda kurucusu oyundan ayrıldı.");
+
+  reset();
+
+});
+
+// ====================================
+// AYRILMA
+// ====================================
+
+$("leaveLobby").onclick = leave;
+$("leaveGame").onclick = leave;
+
+function leave() {
+
+  running = false;
+
+  if(frame) {
+    cancelAnimationFrame(frame);
+    frame = null;
+  }
+
+  socket.emit("leave-room");
+
+  reset();
+
+}
+
+function reset() {
+
+  running = false;
+
+  roomCode = null;
+  players = [];
+  isHost = false;
+
+  $("result").classList.remove("show");
+
+  $("qr").innerHTML = "";
+
+  $("joinCode").value = "";
+
+  screen("home");
+
+}
+
+$("resultBack").onclick = () => {
+
+  $("result").classList.remove("show");
+
+  screen("lobby");
+
+};
+
+// ====================================
+// QR İLE OTOMATİK ODA KODU
+// ====================================
+
+const params = new URLSearchParams(location.search);
+const invitation = params.get("room");
+
+if(invitation) {
+
+  $("joinCode").value = invitation.toUpperCase();
+
+  screen("join");
+
+}
+
+</script>
+
+</body>
+     </html>
+  
